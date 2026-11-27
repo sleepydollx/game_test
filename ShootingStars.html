@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Make a Wish ✨</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;1,300;1,400&family=Quicksand:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --sky: #03020f;
+      --deep: #080520;
+      --gold: #f5d883;
+      --soft: #c8b8f0;
+      --glow: #a78fe8;
+      --white: #fdf6ff;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--sky);
+      font-family: 'Quicksand', sans-serif;
+      color: var(--white);
+      cursor: none;
+    }
+
+    /* ── SKY GRADIENT ── */
+    .sky {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 100%, #1a0a3a 0%, transparent 70%),
+        radial-gradient(ellipse 50% 40% at 20% 80%, #0d0630 0%, transparent 60%),
+        linear-gradient(180deg, #03020f 0%, #0b0525 50%, #1a0840 100%);
+    }
+
+    /* ── MOON ── */
+    .moon {
+      position: fixed;
+      top: 60px;
+      right: 100px;
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff8dc, #f5d883 40%, #e8c44a);
+      box-shadow:
+        0 0 20px 8px rgba(245,216,131,0.3),
+        0 0 60px 20px rgba(245,216,131,0.12),
+        inset -8px -4px 0 rgba(200,160,50,0.2);
+      animation: moonFloat 8s ease-in-out infinite;
+    }
+
+    @keyframes moonFloat {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-8px); }
+    }
+
+    /* ── STARS (background twinkle) ── */
+    .star-field {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .s {
+      position: absolute;
+      border-radius: 50%;
+      background: white;
+      animation: twinkle ease-in-out infinite;
+    }
+
+    @keyframes twinkle {
+      0%,100% { opacity: 0.2; transform: scale(1); }
+      50%      { opacity: 1;   transform: scale(1.4); }
+    }
+
+    /* ── SHOOTING STARS ── */
+    .shooter-wrap {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .shooter {
+      position: absolute;
+      height: 2px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(255,255,255,0), #fff 60%, var(--gold));
+      opacity: 0;
+      animation: shoot linear forwards;
+      transform-origin: right center;
+    }
+
+    @keyframes shoot {
+      0%   { opacity: 0; transform: translateX(0) translateY(0); }
+      5%   { opacity: 1; }
+      80%  { opacity: 0.8; }
+      100% { opacity: 0; transform: translateX(-600px) translateY(300px); }
+    }
+
+    /* ── CUSTOM CURSOR ── */
+    .cursor {
+      position: fixed;
+      width: 18px; height: 18px;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      transition: transform 0.1s;
+    }
+
+    .cursor svg { width: 100%; height: 100%; }
+
+    /* ── CENTER CONTENT ── */
+    .scene {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      z-index: 10;
+    }
+
+    .eyebrow {
+      font-family: 'Quicksand', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: var(--glow);
+      opacity: 0.7;
+      margin-bottom: 16px;
+      animation: fadein 1.5s ease both;
+    }
+
+    .title {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-weight: 300;
+      font-size: clamp(42px, 8vw, 82px);
+      line-height: 1;
+      color: var(--white);
+      text-align: center;
+      letter-spacing: -0.01em;
+      animation: fadein 1.5s 0.2s ease both;
+      text-shadow: 0 0 40px rgba(167,143,232,0.4);
+    }
+
+    .title span {
+      color: var(--gold);
+      display: inline-block;
+      animation: goldpulse 3s ease-in-out infinite;
+    }
+
+    @keyframes goldpulse {
+      0%,100% { text-shadow: 0 0 20px rgba(245,216,131,0.3); }
+      50%      { text-shadow: 0 0 40px rgba(245,216,131,0.7); }
+    }
+
+    .subtitle {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: clamp(14px, 2.5vw, 18px);
+      color: var(--soft);
+      opacity: 0.7;
+      margin-top: 12px;
+      animation: fadein 1.5s 0.4s ease both;
+      text-align: center;
+    }
+
+    /* ── WISH INPUT ── */
+    .wish-area {
+      margin-top: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      animation: fadein 1.5s 0.7s ease both;
+    }
+
+    .wish-input {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(200,184,240,0.2);
+      border-radius: 50px;
+      padding: 14px 28px;
+      font-family: 'Quicksand', sans-serif;
+      font-size: 15px;
+      font-weight: 300;
+      color: var(--white);
+      width: min(380px, 80vw);
+      text-align: center;
+      outline: none;
+      transition: border-color 0.3s, background 0.3s, box-shadow 0.3s;
+      letter-spacing: 0.02em;
+    }
+
+    .wish-input::placeholder { color: rgba(200,184,240,0.35); }
+
+    .wish-input:focus {
+      border-color: rgba(200,184,240,0.5);
+      background: rgba(255,255,255,0.07);
+      box-shadow: 0 0 30px rgba(167,143,232,0.12);
+    }
+
+    .wish-btn {
+      background: transparent;
+      border: 1px solid rgba(245,216,131,0.4);
+      border-radius: 50px;
+      padding: 12px 36px;
+      font-family: 'Quicksand', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
+      cursor: none;
+      transition: background 0.3s, border-color 0.3s, box-shadow 0.3s, transform 0.15s;
+    }
+
+    .wish-btn:hover {
+      background: rgba(245,216,131,0.08);
+      border-color: rgba(245,216,131,0.8);
+      box-shadow: 0 0 24px rgba(245,216,131,0.2);
+    }
+
+    .wish-btn:active { transform: scale(0.96); }
+
+    /* ── WISHES LIST ── */
+    .wishes-display {
+      margin-top: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-height: 120px;
+      overflow: hidden;
+      width: min(420px, 85vw);
+    }
+
+    .wish-pill {
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 15px;
+      color: rgba(200,184,240,0.8);
+      padding: 4px 16px;
+      border-radius: 30px;
+      background: rgba(167,143,232,0.07);
+      border: 1px solid rgba(167,143,232,0.12);
+      animation: wishin 0.6s cubic-bezier(0.34,1.56,0.64,1) both;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    @keyframes wishin {
+      from { opacity: 0; transform: translateY(10px) scale(0.9); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ── SPARK BURST ── */
+    .spark {
+      position: fixed;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .spark span {
+      position: absolute;
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: var(--gold);
+      animation: sparkfly 0.7s ease-out forwards;
+    }
+
+    @keyframes sparkfly {
+      0%   { transform: translate(0,0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--sx), var(--sy)) scale(0); opacity: 0; }
+    }
+
+    /* ── FLOATING WISH TEXT ── */
+    .float-wish {
+      position: fixed;
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 13px;
+      color: rgba(245,216,131,0.7);
+      pointer-events: none;
+      white-space: nowrap;
+      animation: floataway 4s ease-out forwards;
+      z-index: 50;
+    }
+
+    @keyframes floataway {
+      0%   { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-180px) scale(0.8); }
+    }
+
+    @keyframes fadein {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── CLOUDS (silhouette) ── */
+    .hills {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 120px;
+      background: linear-gradient(180deg, transparent 0%, #0a0520 60%, #06031a 100%);
+      pointer-events: none;
+    }
+
+    .hill {
+      position: absolute;
+      bottom: 0;
+      border-radius: 50% 50% 0 0;
+      background: #0c0530;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Custom cursor -->
+  <div class="cursor" id="cursor">
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="12,2 14.5,9 22,9 16,13.5 18.5,21 12,16.5 5.5,21 8,13.5 2,9 9.5,9" fill="#f5d883" opacity="0.9"/>
+    </svg>
+  </div>
+
+  <div class="sky"></div>
+
+  <!-- Moon -->
+  <div class="moon"></div>
+
+  <!-- Star field -->
+  <div class="star-field" id="starField"></div>
+
+  <!-- Shooting stars -->
+  <div class="shooter-wrap" id="shooterWrap"></div>
+
+  <!-- Hills -->
+  <div class="hills">
+    <div class="hill" style="width:300px;height:90px;left:-40px;bottom:0;"></div>
+    <div class="hill" style="width:500px;height:70px;right:-60px;bottom:0;background:#080420;"></div>
+    <div class="hill" style="width:200px;height:55px;left:200px;bottom:0;background:#0a0428;"></div>
+    <div class="hill" style="width:350px;height:80px;right:150px;bottom:0;background:#0b0530;"></div>
+  </div>
+
+  <!-- Main content -->
+  <div class="scene">
+    <div class="eyebrow">✦ upon a star ✦</div>
+    <div class="title">Make a <span>Wish</span></div>
+    <div class="subtitle">Type your wish & send it to the stars</div>
+
+    <div class="wish-area">
+      <input class="wish-input" id="wishInput" type="text" placeholder="I wish for..." maxlength="60"/>
+      <button class="wish-btn" id="wishBtn">✦ Send Wish ✦</button>
+    </div>
+
+    <div class="wishes-display" id="wishesDisplay"></div>
+  </div>
+
+  <script>
+    // ── Cursor ──
+    const cursor = document.getElementById('cursor');
+    document.addEventListener('mousemove', e => {
+      cursor.style.left = e.clientX + 'px';
+      cursor.style.top  = e.clientY + 'px';
+    });
+
+    // ── Star field ──
+    const sf = document.getElementById('starField');
+    for (let i = 0; i < 160; i++) {
+      const s = document.createElement('div');
+      s.className = 's';
+      const size = Math.random() * 2.5 + 0.5;
+      s.style.cssText = `
+        width:${size}px; height:${size}px;
+        left:${Math.random()*100}vw;
+        top:${Math.random()*85}vh;
+        animation-duration:${2+Math.random()*4}s;
+        animation-delay:${Math.random()*5}s;
+        opacity:${0.2+Math.random()*0.5};
+      `;
+      sf.appendChild(s);
+    }
+
+    // ── Shooting stars ──
+    const sw = document.getElementById('shooterWrap');
+    function spawnShooter() {
+      const el = document.createElement('div');
+      el.className = 'shooter';
+      const len = 80 + Math.random() * 180;
+      el.style.cssText = `
+        width:${len}px;
+        top:${Math.random()*55}vh;
+        left:${20+Math.random()*70}vw;
+        transform: rotate(${30+Math.random()*20}deg);
+        animation-duration:${1.2+Math.random()*1.5}s;
+        animation-delay:0s;
+        opacity:0;
+      `;
+      sw.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    spawnShooter();
+    setInterval(spawnShooter, 2200);
+
+    // ── Wish logic ──
+    const input   = document.getElementById('wishInput');
+    const btn     = document.getElementById('wishBtn');
+    const display = document.getElementById('wishesDisplay');
+    const wishes  = [];
+
+    function sendWish() {
+      const text = input.value.trim();
+      if (!text) { input.focus(); return; }
+
+      // Spawn shooting star immediately
+      spawnShooter();
+
+      // Float text upward
+      const rect = btn.getBoundingClientRect();
+      const fw = document.createElement('div');
+      fw.className = 'float-wish';
+      fw.textContent = '✦ ' + text;
+      fw.style.left = rect.left + 'px';
+      fw.style.top  = rect.top + 'px';
+      document.body.appendChild(fw);
+      setTimeout(() => fw.remove(), 4200);
+
+      // Spark burst
+      spawnSpark(rect.left + rect.width/2, rect.top + rect.height/2);
+
+      // Add to list
+      wishes.unshift(text);
+      if (wishes.length > 3) wishes.pop();
+      display.innerHTML = '';
+      wishes.forEach((w, i) => {
+        const p = document.createElement('div');
+        p.className = 'wish-pill';
+        p.textContent = '✦ ' + w;
+        p.style.animationDelay = (i * 0.08) + 's';
+        p.style.opacity = i === 0 ? '1' : (i === 1 ? '0.6' : '0.3');
+        display.appendChild(p);
+      });
+
+      input.value = '';
+      input.focus();
+    }
+
+    function spawnSpark(x, y) {
+      const wrap = document.createElement('div');
+      wrap.className = 'spark';
+      wrap.style.left = x + 'px';
+      wrap.style.top  = y + 'px';
+      for (let i = 0; i < 12; i++) {
+        const s = document.createElement('span');
+        const angle = (i / 12) * Math.PI * 2;
+        const dist  = 30 + Math.random() * 40;
+        s.style.setProperty('--sx', Math.cos(angle)*dist + 'px');
+        s.style.setProperty('--sy', Math.sin(angle)*dist + 'px');
+        s.style.animationDelay = (i*0.03) + 's';
+        s.style.background = i % 3 === 0 ? '#f5d883' : i % 3 === 1 ? '#c8b8f0' : '#fff';
+        wrap.appendChild(s);
+      }
+      document.body.appendChild(wrap);
+      setTimeout(() => wrap.remove(), 900);
+    }
+
+    btn.addEventListener('click', sendWish);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') sendWish(); });
+
+    // Spark on mouse click anywhere
+    document.addEventListener('click', e => {
+      if (e.target !== btn && e.target !== input) {
+        spawnSpark(e.clientX, e.clientY);
+      }
+    });
+  </script>
+</body>
+</html>
