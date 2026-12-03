@@ -25,7 +25,7 @@ public class StoryManager : MonoBehaviour
     public string[] chapterSceneNames = { "Before I Close My Eyes", "ChapterOne", "ChapterTwo", "ChapterThree", "Finale" };
 
     [Header("Endings")]
-    public string endingGoodScene   = "EndingGood";
+    public string endingGoodScene   = "EndingSorrow";
     public string endingBadScene    = "EndingBad";
     public string endingSecretScene = "EndingSecret";
 
