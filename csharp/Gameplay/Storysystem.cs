@@ -35,9 +35,12 @@ public class StoryManager : MonoBehaviour
 
     void Awake()
     {
-        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
-        Instance = this;
-        DontDestroyOnLoad(gameObject);
+       if (Instance != null && Instance != this)
+{
+    enabled = false;
+    Destroy(gameObject);
+    return;
+}
     }
 
     void Start()
