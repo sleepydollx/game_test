@@ -13,37 +13,32 @@ namespace GriefHorror.Entity
         [SerializeField] private Transform target;
 
         [Header("Following")]
-        [Tooltip("Cat stops and relaxes when this close to the player.")]
         [SerializeField] private float followDistance = 2.5f;
-        [Tooltip("Past this distance the cat runs instead of walking.")]
         [SerializeField] private float runDistance = 6f;
         [SerializeField] private float walkSpeed = 1.8f;
         [SerializeField] private float runSpeed = 4.5f;
         [SerializeField] private float repathInterval = 0.3f;
 
-        [Header("Idle behaviour")]
-        [Tooltip("Seconds standing near the player before sitting down.")]
+        [Header("Idle Behaviour")]
         [SerializeField] private float sitDelay = 2f;
-        [Tooltip("Extra distance the player must move before a sitting cat gets up.")]
         [SerializeField] private float getUpSlack = 1.5f;
         [SerializeField] private Vector2 wanderIntervalRange = new Vector2(6f, 14f);
         [SerializeField] private float wanderRadius = 5f;
         [SerializeField] private float wanderPause = 2f;
 
         [Header("Catch-up")]
-        [Tooltip("If farther than this and out of the player's view, the cat teleports behind them.")]
         [SerializeField] private float teleportDistance = 25f;
         [SerializeField] private float teleportBehind = 3f;
-        [Tooltip("Max angle from the camera forward that counts as 'player can see it'.")]
         [SerializeField] private float viewAngle = 70f;
 
-        [Header("Danger sense")]
-        [Tooltip("Optional. Found automatically if left empty.")]
+        [Header("Danger Sense")]
         [SerializeField] private GriefEntity threat;
         [SerializeField] private float alertRange = 12f;
+        [SerializeField] private float alertExitBuffer = 2f;
         [SerializeField] private float turnSpeed = 6f;
+        [SerializeField] private float lookupInterval = 1f;
 
-        [Header("Animation (optional)")]
+        [Header("Animation (Optional)")]
         [SerializeField] private Animator animator;
 
         public event Action OnAlertStart;
@@ -54,6 +49,7 @@ namespace GriefHorror.Entity
         private static readonly int AlertHash = Animator.StringToHash("Alert");
 
         private NavMeshAgent _agent;
+        private NavMeshPath _wanderPath;
         private Camera _cam;
         private State _state = State.Follow;
 
@@ -61,16 +57,25 @@ namespace GriefHorror.Entity
         private float _idleTimer;
         private float _wanderTimer;
         private float _pauseTimer;
+        private float _targetLookupTimer;
+        private float _threatLookupTimer;
 
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();
             _agent.stoppingDistance = 0.1f;
             _agent.autoBraking = true;
+            _wanderPath = new NavMeshPath();
+
             if (animator == null) animator = GetComponentInChildren<Animator>();
-            if (threat == null) threat = FindFirstObjectByType<GriefEntity>();
-            TryFindTarget();
             ResetWanderTimer();
+        }
+
+        private void Start()
+        {
+            if (target == null) TryFindTarget();
+            if (threat == null) threat = FindFirstObjectByType<GriefEntity>();
+            _cam = Camera.main;
         }
 
         private void TryFindTarget()
@@ -84,15 +89,32 @@ namespace GriefHorror.Entity
         {
             if (target == null)
             {
-                TryFindTarget();
+                _targetLookupTimer -= Time.deltaTime;
+                if (_targetLookupTimer <= 0f)
+                {
+                    _targetLookupTimer = lookupInterval;
+                    TryFindTarget();
+                }
                 if (target == null) return;
+            }
+
+            if (threat == null)
+            {
+                _threatLookupTimer -= Time.deltaTime;
+                if (_threatLookupTimer <= 0f)
+                {
+                    _threatLookupTimer = lookupInterval;
+                    threat = FindFirstObjectByType<GriefEntity>();
+                }
             }
 
             if (!_agent.isOnNavMesh) return;
 
             float dist = Vector3.Distance(transform.position, target.position);
 
-            TryCatchUp(dist);
+            if (TryCatchUp(dist))
+                dist = Vector3.Distance(transform.position, target.position);
+
             UpdateAlertState();
 
             switch (_state)
@@ -106,8 +128,6 @@ namespace GriefHorror.Entity
             UpdateAnimator();
         }
 
-        // ---------- States ----------
-
         private void TickFollow(float dist)
         {
             if (dist <= followDistance)
@@ -117,12 +137,12 @@ namespace GriefHorror.Entity
 
                 _idleTimer += Time.deltaTime;
                 if (_idleTimer >= sitDelay)
-                    EnterSit();
+                    SetState(State.Sit);
                 return;
             }
 
             _idleTimer = 0f;
-            _agent.isStopped = false;
+            if (_agent.isStopped) _agent.isStopped = false;
             _agent.speed = dist > runDistance ? runSpeed : walkSpeed;
 
             _repathTimer -= Time.deltaTime;
@@ -139,7 +159,7 @@ namespace GriefHorror.Entity
 
             if (dist > followDistance + getUpSlack)
             {
-                ExitSit(State.Follow);
+                SetState(State.Follow);
                 return;
             }
 
@@ -147,30 +167,26 @@ namespace GriefHorror.Entity
             if (_wanderTimer <= 0f)
             {
                 ResetWanderTimer();
-                if (TryStartWander())
-                    ExitSit(State.Wander);
+                TryStartWander();
             }
         }
 
         private void TickWander(float dist)
         {
-            // Player moved on: stop exploring and catch up.
             if (dist > wanderRadius * 1.5f)
             {
-                _state = State.Follow;
-                _idleTimer = 0f;
+                SetState(State.Follow);
                 return;
             }
 
             if (_agent.pathPending) return;
-            if (_agent.remainingDistance > _agent.stoppingDistance + 0.2f) return; // still walking
+            if (_agent.hasPath && _agent.remainingDistance > _agent.stoppingDistance + 0.2f) return;
 
             StopMoving();
-            _pauseTimer -= Time.deltaTime; // arrived: sniff around
+            _pauseTimer -= Time.deltaTime;
             if (_pauseTimer > 0f) return;
 
-            _state = State.Follow;
-            _idleTimer = 0f;
+            SetState(State.Follow);
         }
 
         private void TickAlert()
@@ -179,21 +195,45 @@ namespace GriefHorror.Entity
                 FaceTowards(threat.transform.position);
         }
 
-        // ---------- Transitions ----------
-
-        private void EnterSit()
+        private void SetState(State next)
         {
-            _state = State.Sit;
-            StopMoving();
-            if (animator != null) animator.SetBool(SittingHash, true);
-        }
+            if (_state == next) return;
 
-        private void ExitSit(State next)
-        {
+            State prev = _state;
             _state = next;
-            _idleTimer = 0f;
-            _agent.isStopped = false;
-            if (animator != null) animator.SetBool(SittingHash, false);
+
+            if (prev == State.Sit && animator != null)
+                animator.SetBool(SittingHash, false);
+            else if (prev == State.Alert)
+            {
+                if (animator != null) animator.SetBool(AlertHash, false);
+                OnAlertEnd?.Invoke();
+            }
+
+            switch (next)
+            {
+                case State.Follow:
+                    _idleTimer = 0f;
+                    _repathTimer = 0f;
+                    _agent.isStopped = false;
+                    break;
+
+                case State.Sit:
+                    StopMoving();
+                    if (animator != null) animator.SetBool(SittingHash, true);
+                    break;
+
+                case State.Wander:
+                    _idleTimer = 0f;
+                    _agent.isStopped = false;
+                    break;
+
+                case State.Alert:
+                    StopMoving();
+                    if (animator != null) animator.SetBool(AlertHash, true);
+                    OnAlertStart?.Invoke();
+                    break;
+            }
         }
 
         private bool TryStartWander()
@@ -204,53 +244,62 @@ namespace GriefHorror.Entity
             if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 2f, NavMesh.AllAreas))
                 return false;
 
-            _agent.isStopped = false;
+            if (Vector3.Distance(transform.position, hit.position) < 1f)
+                return false;
+
+            if (!_agent.CalculatePath(hit.position, _wanderPath) || _wanderPath.status != NavMeshPathStatus.PathComplete)
+                return false;
+
+            SetState(State.Wander);
             _agent.speed = walkSpeed;
-            _agent.SetDestination(hit.position);
+            _agent.SetPath(_wanderPath);
             _pauseTimer = wanderPause;
             return true;
         }
 
         private void UpdateAlertState()
         {
-            bool danger = threat != null &&
-                          Vector3.Distance(transform.position, threat.transform.position) <= alertRange;
+            bool danger = false;
+            if (threat != null)
+            {
+                float distToThreat = Vector3.Distance(transform.position, threat.transform.position);
+                float threshold = _state == State.Alert ? alertRange + alertExitBuffer : alertRange;
+                danger = distToThreat <= threshold;
+            }
 
             if (danger && _state != State.Alert)
-            {
-                if (_state == State.Sit && animator != null)
-                    animator.SetBool(SittingHash, false);
-
-                _state = State.Alert;
-                StopMoving();
-                if (animator != null) animator.SetBool(AlertHash, true);
-                OnAlertStart?.Invoke(); // hook your hiss / growl sound here
-            }
+                SetState(State.Alert);
             else if (!danger && _state == State.Alert)
-            {
-                _state = State.Follow;
-                _idleTimer = 0f;
-                _agent.isStopped = false;
-                if (animator != null) animator.SetBool(AlertHash, false);
-                OnAlertEnd?.Invoke();
-            }
+                SetState(State.Follow);
         }
 
-        // ---------- Helpers ----------
-
-        private void TryCatchUp(float dist)
+        private bool TryCatchUp(float dist)
         {
-            if (dist < teleportDistance) return;
-            if (PlayerCanSeeMe()) return; // never pop in front of the player's eyes
+            if (dist < teleportDistance) return false;
+            if (PlayerCanSeeMe()) return false;
 
-            Vector3 behind = target.position - target.forward * teleportBehind;
-            if (NavMesh.SamplePosition(behind, out NavMeshHit hit, 3f, NavMesh.AllAreas))
-            {
-                _agent.Warp(hit.position);
-                _state = State.Follow;
-                _idleTimer = 0f;
-                if (animator != null) animator.SetBool(SittingHash, false);
-            }
+            if (_cam == null) _cam = Camera.main;
+            Vector3 refForward = _cam != null ? _cam.transform.forward : target.forward;
+            refForward = Vector3.ProjectOnPlane(refForward, Vector3.up);
+            if (refForward.sqrMagnitude < 0.001f) refForward = target.forward;
+
+            Vector3 behind = target.position - refForward.normalized * teleportBehind;
+            if (!NavMesh.SamplePosition(behind, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+                return false;
+
+            if (!_agent.Warp(hit.position))
+                return false;
+
+            _agent.ResetPath();
+            _agent.velocity = Vector3.zero;
+            _repathTimer = 0f;
+            _idleTimer = 0f;
+
+            // Leave Alert untouched so UpdateAlertState() right after cleanly exits or stays Alert
+            if (_state != State.Alert)
+                SetState(State.Follow);
+
+            return true;
         }
 
         private bool PlayerCanSeeMe()
@@ -265,7 +314,8 @@ namespace GriefHorror.Entity
         private void StopMoving()
         {
             if (!_agent.isStopped) _agent.isStopped = true;
-            _agent.ResetPath();
+            if (_agent.hasPath) _agent.ResetPath();
+            if (_agent.velocity.sqrMagnitude > 0.001f) _agent.velocity = Vector3.zero;
         }
 
         private void FaceTowards(Vector3 worldPoint)
